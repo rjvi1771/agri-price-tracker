@@ -21,9 +21,18 @@ function parsePositiveInt(val: unknown): number | null {
 }
 
 
-// GET /api/crops — list available crops, for a dropdown in the frontend
+// GET /api/crops?with_data=true — list available crops, optionally filtered to those with data
 pricesRouter.get("/crops", asyncHandler(async (req, res) => {
-    const result = await pool.query("SELECT id, name, unit FROM crops ORDER BY name");
+    const { with_data } = req.query;
+    const withData = with_data === "true";
+
+    const query = withData
+        ? `SELECT id, name, unit FROM crops
+           WHERE EXISTS (SELECT 1 FROM price_records pr WHERE pr.crop_id = crops.id)
+           ORDER BY name`
+        : `SELECT id, name, unit FROM crops ORDER BY name`;
+
+    const result = await pool.query(query);
     res.json(result.rows);
 }));
 

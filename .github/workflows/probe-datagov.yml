@@ -1,0 +1,41 @@
+name: Probe data.gov.in API
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe api.data.gov.in
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request Karnataka Onion records
+        env:
+          DATA_GOV_API_KEY: ${{ secrets.DATA_GOV_API_KEY }}
+        run: |
+          if [ -z "$DATA_GOV_API_KEY" ]; then
+            echo "::error::DATA_GOV_API_KEY secret is not set or empty."
+            exit 1
+          fi
+
+          echo "Probing api.data.gov.in for 5 Karnataka Onion records..."
+
+          curl -sS -g --max-time 60 \
+            -o response.json \
+            -w "HTTP Status: %{http_code}\nTime Total: %{time_total}s\n" \
+            "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=${DATA_GOV_API_KEY}&format=json&limit=5&filters[state]=Karnataka&filters[commodity]=Onion" || echo "curl finished with exit code: $?"
+
+          if [ -s response.json ] && jq -e . >/dev/null 2>&1 < response.json; then
+            echo "--- Total / Count ---"
+            echo "Total: $(jq -r '.total // "N/A"' response.json)"
+            echo "Count: $(jq -r '.count // "N/A"' response.json)"
+            echo "--- First Record ---"
+            jq '.records[0]' response.json
+          else
+            echo "--- Non-JSON or Empty Response ---"
+            head -n 25 response.json 2>/dev/null || true
+          fi
+

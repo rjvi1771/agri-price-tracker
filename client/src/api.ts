@@ -57,7 +57,7 @@ async function get<T>(path: string): Promise<T> {
 // --- Public API functions ---
 
 export function fetchCrops(): Promise<Crop[]> {
-    return get<Crop[]>("/api/crops");
+    return get<Crop[]>("/api/crops?with_data=true");
 }
 
 export function fetchMarkets(): Promise<Market[]> {
