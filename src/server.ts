@@ -6,7 +6,20 @@ import { startScheduler } from "./cron/scheduler";
 
 const app = express();
 
-app.use(cors()); // allows the React frontend (different port) to call this API
+app.use(cors({
+    origin: (origin, callback) => {
+        // (a) requests with no Origin header (curl, health checks)
+        if (!origin) {
+            return callback(null, true);
+        }
+        // (b) origins in frontendUrls, or (c) http://localhost:5173 for local dev
+        if (origin === "http://localhost:5173" || env.frontendUrls.includes(origin)) {
+            return callback(null, true);
+        }
+        // Disallowed origins get NO Access-Control-Allow-Origin header (never throw error)
+        return callback(null, false);
+    }
+}));
 app.use(express.json());
 
 // Simple health check — useful once this is deployed, to confirm the
