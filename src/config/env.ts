@@ -10,9 +10,9 @@ function required(key: string): string {
 }
 
 export const env = {
-    port: process.env.PORT || "5000",
+    port: Number(process.env.PORT) || 5000,
     databaseUrl: required("DATABASE_URL"),
     openWeatherApiKey: required("OPENWEATHER_API_KEY"),
-    enableScheduler: process.env.ENABLE_SCHEDULER ?? "true",
+    enableScheduler: process.env.ENABLE_SCHEDULER ?? "false",
     // no mandi API key needed — it's keyless
 };
