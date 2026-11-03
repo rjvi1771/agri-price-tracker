@@ -15,9 +15,25 @@ export interface Market {
     state: string;
 }
 
+export interface AvailabilityRecord {
+    crop_id: number;
+    market_id: number;
+    days: number;
+    latest_date: string;
+}
+
 export interface VarietyRecord {
     variety: string;
     grade: string | null;
+}
+
+export interface LatestVarietyRecord {
+    variety: string;
+    grade: string | null;
+    min_price: number;
+    max_price: number;
+    modal_price: number;
+    record_date: string;       // "YYYY-MM-DD"
 }
 
 export interface PriceRecord {
@@ -56,6 +72,17 @@ async function get<T>(path: string): Promise<T> {
 
 // --- Public API functions ---
 
+export function fetchAvailability(): Promise<AvailabilityRecord[]> {
+    return get<AvailabilityRecord[]>("/api/availability").then(rows =>
+        rows.map(r => ({
+            crop_id: Number(r.crop_id),
+            market_id: Number(r.market_id),
+            days: Number(r.days),
+            latest_date: r.latest_date,
+        }))
+    );
+}
+
 export function fetchCrops(): Promise<Crop[]> {
     return get<Crop[]>("/api/crops?with_data=true");
 }
@@ -66,6 +93,20 @@ export function fetchMarkets(): Promise<Market[]> {
 
 export function fetchVarieties(cropId: number, marketId: number): Promise<VarietyRecord[]> {
     return get<VarietyRecord[]>(`/api/varieties?crop_id=${cropId}&market_id=${marketId}`);
+}
+
+export function fetchLatestVarieties(cropId: number, marketId: number, date?: string): Promise<LatestVarietyRecord[]> {
+    let url = `/api/prices/latest-varieties?crop_id=${cropId}&market_id=${marketId}`;
+    if (date !== undefined && date.trim() !== "") {
+        url += `&date=${encodeURIComponent(date.trim())}`;
+    }
+    return get<LatestVarietyRecord[]>(url)
+        .then(rows => rows.map(r => ({
+            ...r,
+            min_price: Number(r.min_price),
+            max_price: Number(r.max_price),
+            modal_price: Number(r.modal_price),
+        })));
 }
 
 export function fetchPrices(

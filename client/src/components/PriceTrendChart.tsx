@@ -43,6 +43,14 @@ export function PriceTrendChart({ cropId, marketId, variety }: Props) {
     if (error) return <div className="card error-card"><p>{error}</p></div>;
     if (data.length === 0) return <div className="card"><p className="empty-text">No trend data available.</p></div>;
 
+    const prices = data.map(d => d.modal_price).filter(p => typeof p === "number" && !isNaN(p));
+    const minVal = prices.length > 0 ? Math.min(...prices) : 0;
+    const maxVal = prices.length > 0 ? Math.max(...prices) : 100;
+    const range = maxVal - minVal;
+    const padding = range === 0 ? (maxVal * 0.1 || 50) : range * 0.1;
+    const yMin = Math.max(0, Math.floor((minVal - padding) / 50) * 50);
+    const yMax = Math.ceil((maxVal + padding) / 50) * 50;
+
     return (
         <div className="card">
             <h2>30-Day Price Trend (₹/quintal)</h2>
@@ -62,7 +70,7 @@ export function PriceTrendChart({ cropId, marketId, variety }: Props) {
                         stroke="#6b7280"
                         tickLine={false}
                     />
-                    <YAxis stroke="#6b7280" tickLine={false} />
+                    <YAxis stroke="#6b7280" tickLine={false} domain={[yMin, yMax]} />
                     <Tooltip
                         labelFormatter={(label) => {
                             if (!label) return "";

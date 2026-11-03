@@ -22,6 +22,30 @@ function parsePositiveInt(val: unknown): number | null {
 
 
 // GET /api/crops?with_data=true — list available crops, optionally filtered to those with data
+pricesRouter.get("/availability", asyncHandler(async (req, res) => {
+    const result = await pool.query(
+        `SELECT 
+            crop_id, 
+            market_id, 
+            COUNT(DISTINCT record_date)::int AS days, 
+            MAX(record_date)::text AS latest_date
+         FROM price_records
+         WHERE variety != 'Legacy average'
+         GROUP BY crop_id, market_id
+         ORDER BY crop_id, market_id`
+    );
+
+    const rows = result.rows.map(r => ({
+        crop_id: Number(r.crop_id),
+        market_id: Number(r.market_id),
+        days: Number(r.days),
+        latest_date: r.latest_date,
+    }));
+
+    res.json(rows);
+}));
+
+
 pricesRouter.get("/crops", asyncHandler(async (req, res) => {
     const { with_data } = req.query;
     const withData = with_data === "true";
@@ -138,6 +162,67 @@ pricesRouter.get("/prices", asyncHandler(async (req, res) => {
              ORDER BY record_date DESC
              LIMIT $3`,
             [cropId, marketId, dayLimit]
+        );
+    }
+
+    res.json(result.rows);
+}));
+
+
+// Helper: validates YYYY-MM-DD date format and real calendar date
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+function isValidDate(dateStr: string): boolean {
+    if (!DATE_REGEX.test(dateStr)) return false;
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const date = new Date(Date.UTC(y, m - 1, d));
+    return (
+        date.getUTCFullYear() === y &&
+        date.getUTCMonth() === m - 1 &&
+        date.getUTCDate() === d
+    );
+}
+
+// GET /api/prices/latest-varieties?crop_id=1&market_id=2&date=2026-10-13
+pricesRouter.get("/prices/latest-varieties", asyncHandler(async (req, res) => {
+    const cropId = parsePositiveInt(req.query.crop_id);
+    const marketId = parsePositiveInt(req.query.market_id);
+
+    if (!cropId || !marketId) {
+        return res.status(400).json({ error: "crop_id and market_id must be valid positive integers" });
+    }
+
+    let dateParam: string | null = null;
+    if (req.query.date !== undefined) {
+        if (typeof req.query.date !== "string" || !isValidDate(req.query.date.trim())) {
+            return res.status(400).json({ error: "date must be a valid date in YYYY-MM-DD format" });
+        }
+        dateParam = req.query.date.trim();
+    }
+
+    let result;
+    if (dateParam) {
+        result = await pool.query(
+            `SELECT variety, grade, min_price, max_price, modal_price, record_date
+             FROM price_records
+             WHERE crop_id = $1
+               AND market_id = $2
+               AND record_date = $3
+             ORDER BY modal_price DESC`,
+            [cropId, marketId, dateParam]
+        );
+    } else {
+        result = await pool.query(
+            `SELECT variety, grade, min_price, max_price, modal_price, record_date
+             FROM price_records
+             WHERE crop_id = $1
+               AND market_id = $2
+               AND record_date = (
+                   SELECT MAX(record_date)
+                   FROM price_records
+                   WHERE crop_id = $1 AND market_id = $2
+               )
+             ORDER BY modal_price DESC`,
+            [cropId, marketId]
         );
     }
 

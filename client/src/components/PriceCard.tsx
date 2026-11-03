@@ -6,9 +6,10 @@ interface Props {
     cropId: number;
     marketId: number;
     variety?: string | null;
+    onLatestDate?: (date: string | null) => void;
 }
 
-export function PriceCard({ cropId, marketId, variety }: Props) {
+export function PriceCard({ cropId, marketId, variety, onLatestDate }: Props) {
     const [latest, setLatest] = useState<PriceRecord | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -18,14 +19,17 @@ export function PriceCard({ cropId, marketId, variety }: Props) {
         setError(null);
         fetchPrices(cropId, marketId, 1, variety ?? undefined)
             .then(rows => {
-                setLatest(rows[0] ?? null);
+                const rec = rows[0] ?? null;
+                setLatest(rec);
+                onLatestDate?.(rec?.record_date ?? null);
                 setLoading(false);
             })
             .catch(() => {
                 setError("Failed to load price data");
+                onLatestDate?.(null);
                 setLoading(false);
             });
-    }, [cropId, marketId, variety]);
+    }, [cropId, marketId, variety, onLatestDate]);
 
     if (loading) return <div className="card loading-card"><p>Loading prices...</p></div>;
     if (error) return <div className="card error-card"><p>{error}</p></div>;
@@ -45,13 +49,13 @@ export function PriceCard({ cropId, marketId, variety }: Props) {
             </div>
             <span className="variety-badge">{badgeText}</span>
             <div className="price-highlight">
-                <span className="price-main">₹{latest.modal_price.toLocaleString("en-IN")}</span>
+                <span className="price-main">₹{Math.round(latest.modal_price).toLocaleString("en-IN")}</span>
                 <span className="price-unit">/ quintal</span>
             </div>
             <div className="price-range">
-                <span>Min: ₹{latest.min_price.toLocaleString("en-IN")}</span>
+                <span>Min: ₹{Math.round(latest.min_price).toLocaleString("en-IN")}</span>
                 <span className="separator">•</span>
-                <span>Max: ₹{latest.max_price.toLocaleString("en-IN")}</span>
+                <span>Max: ₹{Math.round(latest.max_price).toLocaleString("en-IN")}</span>
             </div>
         </div>
     );
