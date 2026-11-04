@@ -28,7 +28,12 @@ export interface DailyWeather {
     tempMax: number;
 }
 
-const IST_OFFSET_SECONDS = 19800; // 5 hours 30 minutes (IST = UTC + 5:30)
+export const IST_OFFSET_SECONDS = 19800; // 5 hours 30 minutes (IST = UTC + 5:30)
+
+export function getIstDateString(utcSeconds: number): string {
+    const istDateObj = new Date((utcSeconds + IST_OFFSET_SECONDS) * 1000);
+    return istDateObj.toISOString().split("T")[0];
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -83,8 +88,7 @@ export async function fetchWeatherForecast(lat: number, lon: number): Promise<Da
     // by +5:30 (19,800 s) so evening blocks fall on their actual IST date.
     const byDate = new Map<string, ForecastEntry[]>();
     for (const entry of data.list) {
-        const istDateObj = new Date((entry.dt + IST_OFFSET_SECONDS) * 1000);
-        const date = istDateObj.toISOString().split("T")[0]; // "YYYY-MM-DD" in IST
+        const date = getIstDateString(entry.dt); // "YYYY-MM-DD" in IST
 
         if (!byDate.has(date)) byDate.set(date, []);
         byDate.get(date)!.push(entry);

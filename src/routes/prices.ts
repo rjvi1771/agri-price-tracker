@@ -12,6 +12,26 @@ const asyncHandler = (fn: AsyncHandler) => {
     };
 };
 
+export const AGGREGATED_PRICES_QUERY = `WITH per_day AS (
+                 SELECT record_date,
+                        ROUND(AVG(min_price), 2) AS min_price,
+                        ROUND(AVG(max_price), 2) AS max_price,
+                        ROUND(AVG(modal_price), 2) AS modal_price,
+                        COUNT(*) AS varieties_reported
+                 FROM price_records
+                 WHERE crop_id = $1 AND market_id = $2
+                 GROUP BY record_date
+             )
+             SELECT record_date,
+                    min_price,
+                    max_price,
+                    modal_price,
+                    varieties_reported
+             FROM per_day
+             WHERE varieties_reported >= (SELECT MAX(varieties_reported) / 2.0 FROM per_day)
+             ORDER BY record_date DESC
+             LIMIT $3`;
+
 // Helper: strictly parses positive integers (avoids NaN, floats, negative numbers, non-strings)
 function parsePositiveInt(val: unknown): number | null {
     if (typeof val !== "string") return null;
@@ -141,28 +161,7 @@ pricesRouter.get("/prices", asyncHandler(async (req, res) => {
             [cropId, marketId, variety, dayLimit]
         );
     } else {
-        result = await pool.query(
-            `WITH per_day AS (
-                 SELECT record_date,
-                        ROUND(AVG(min_price), 2) AS min_price,
-                        ROUND(AVG(max_price), 2) AS max_price,
-                        ROUND(AVG(modal_price), 2) AS modal_price,
-                        COUNT(*) AS varieties_reported
-                 FROM price_records
-                 WHERE crop_id = $1 AND market_id = $2
-                 GROUP BY record_date
-             )
-             SELECT record_date,
-                    min_price,
-                    max_price,
-                    modal_price,
-                    varieties_reported
-             FROM per_day
-             WHERE varieties_reported >= (SELECT MAX(varieties_reported) / 2.0 FROM per_day)
-             ORDER BY record_date DESC
-             LIMIT $3`,
-            [cropId, marketId, dayLimit]
-        );
+        result = await pool.query(AGGREGATED_PRICES_QUERY, [cropId, marketId, dayLimit]);
     }
 
     res.json(result.rows);
@@ -285,3 +284,4 @@ pricesRouter.get("/weather", asyncHandler(async (req, res) => {
     const result = await pool.query(query, [marketId]);
     res.json(result.rows);
 }));
+

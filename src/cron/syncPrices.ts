@@ -1,6 +1,24 @@
 import { pool } from "../db/pool";
 import { fetchMandiPrices } from "../services/mandiApiClient";
 
+export interface PriceRecordLike {
+    min_price: number;
+    max_price: number;
+    modal_price: number;
+}
+
+export function isPlausible(record: PriceRecordLike): boolean {
+    return (
+        record.min_price > 0 &&
+        record.max_price > 0 &&
+        record.modal_price > 0 &&
+        record.min_price <= record.max_price &&
+        record.modal_price >= record.min_price &&
+        record.modal_price <= record.max_price &&
+        record.max_price <= record.modal_price * 4
+    );
+}
+
 export async function syncPricesForMarket(cropName: string, district: string, state: string) {
     console.log(`[syncPrices] Fetching ${cropName} prices for ${district}, ${state}...`);
 
@@ -30,16 +48,8 @@ export async function syncPricesForMarket(cropName: string, district: string, st
     let skipped = 0;
     for (const record of records) {
         // Sanity filter: ignore corrupt numbers and extreme entry typos
-        const isPlausible =
-            record.min_price > 0 &&
-            record.max_price > 0 &&
-            record.modal_price > 0 &&
-            record.min_price <= record.max_price &&
-            record.modal_price >= record.min_price &&
-            record.modal_price <= record.max_price &&
-            record.max_price <= record.modal_price * 4;
-
-        if (!isPlausible) {
+        const recordOk = isPlausible(record);
+        if (!recordOk) {
             skipped++;
             console.warn(
                 `[syncPrices] Skipped outlier/invalid record for ${cropName} in ${district} (${record.arrival_date}): min=${record.min_price}, modal=${record.modal_price}, max=${record.max_price}`
@@ -106,3 +116,4 @@ if (require.main === module) {
             process.exit(1);
         });
 }
+
