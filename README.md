@@ -78,7 +78,33 @@ The app never calls the upstream APIs while serving a request. Scheduled jobs pu
 
 8. **Show users when data is outdated.**  
    Instead of displaying old prices as if they were current, the application shows a warning when the latest available data is more than three days old. This helps users understand the freshness of the information.
-   
+
+## Tests
+
+Run the suite with `npm test` (Vitest). It has 53 unit tests and 1 integration test:
+
+| Area | What is checked |
+|---|---|
+| Price plausibility | Every rule in `isPlausible` has a passing and a failing case, including the exact 4x limit between maximum and modal price |
+| IST day grouping | UTC timestamps map to the right Indian date, including the 18:29 / 18:30 UTC midnight boundary, month ends, a leap year and year end |
+| API validation | Missing, non-numeric, zero, negative and out-of-range parameters return `400` with the documented error body, and valid requests return `200` |
+| Partial-day filter | The real SQL query runs against a temporary schema and keeps a day with 2 of 4 varieties (the boundary) but drops a day with 1 of 4 |
+
+The unit tests need no database and make no network calls: the `pg` pool is mocked.
+
+The integration test runs only when `TEST_DATABASE_URL` points to a separate, throwaway Postgres database. It creates a temporary schema, drops it afterwards, and refuses to run if the URL matches the production `DATABASE_URL`. Without that variable it is skipped, not failed.
+
+**Not covered yet:** the seasonal endpoint has its own copy of the partial-day filter, which has no test.
+
+## Working with AI tools
+
+I used AI coding assistants for parts of this project, and treated their output as unreviewed code. Two things I verified on the way:
+
+- A "TypeScript check passed" report turned out to mean nothing: the root `tsconfig.json` was a Vite leftover that compiled no backend files. The fix was a real backend `tsconfig.json` and a check that `dist/server.js` actually exists after a clean build.
+- While adding tests, an assistant also modified a file I had not asked it to touch and silently removed the retry logic from the upstream fetch. I caught it in `git diff` before committing and reverted it.
+
+Since then, I read the diff of every change, confirm that new helpers are actually called by production code, and rerun the build and tests before pushing.
+
 ## Data caveats
 
 - **Source:** prices are from Agmarknet / data.gov.in (Government of India), accessed through a community-run mirror, [mandi-api](https://mandi-api.onrender.com). I use the mirror because `api.data.gov.in` was unreachable from both my machine and GitHub's runners.
